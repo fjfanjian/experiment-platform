@@ -1,0 +1,62 @@
+version: "3.8"
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: exp-platform-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: exp_platform_root
+      MYSQL_DATABASE: experiment_platform
+      MYSQL_USER: exp_platform
+      MYSQL_PASSWORD: exp_platform
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql/init.sql:/docker-entrypoint-initdb.d/01-init.sql
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-pexp_platform_root"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: ../docker/backend.Dockerfile
+    container_name: exp-platform-backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      EXP_DB_HOST: mysql
+      EXP_DB_PORT: 3306
+      EXP_DB_USER: exp_platform
+      EXP_DB_PASSWORD: exp_platform
+      EXP_DB_NAME: experiment_platform
+      EXP_SERVER_HOST: 0.0.0.0
+      EXP_SERVER_PORT: 18081
+      EXP_CORS_ORIGINS: "http://localhost:5173,http://127.0.0.1:5173"
+    ports:
+      - "18081:18081"
+    volumes:
+      - ../backend:/app
+      - exp_data:/root/.experiment-platform
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: ../docker/frontend.Dockerfile
+    container_name: exp-platform-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+
+volumes:
+  mysql_data:
+  exp_data:

@@ -1,0 +1,21 @@
+[Unit]
+Description=Unified Experiment Platform Backend
+Documentation=https://github.com/fj/experiment-platform
+After=network.target docker.service
+Wants=docker.service
+
+[Service]
+Type=simple
+User=fj
+Group=fj
+WorkingDirectory=/home/fj/experiment-platform/backend
+ExecStart=/home/fj/anaconda3/bin/uvicorn app.main:app --host 0.0.0.0 --port 18081
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+Environment=HOME=/home/fj
+Environment=PYTHONPATH=/home/fj/experiment-platform/backend
+
+[Install]
+WantedBy=multi-user.target
