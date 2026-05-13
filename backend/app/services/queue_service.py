@@ -52,10 +52,12 @@ async def list_items(
     status: Optional[str] = None,
     tags: Optional[str] = None,
     queue_name: Optional[str] = None,
+    sort_by: Optional[str] = None,
+    sort_order: str = "desc",
     limit: int = 50,
     offset: int = 0,
 ) -> tuple[list[QueueItem], int]:
-    """List queue items with optional filters."""
+    """List queue items with optional filters and sorting."""
     query = select(QueueItem)
     count_query = select(func.count(QueueItem.id))
 
@@ -73,7 +75,19 @@ async def list_items(
     total_result = await db.execute(count_query)
     total = total_result.scalar() or 0
 
-    query = query.order_by(QueueItem.queue_order.asc())
+    VALID_SORT = {
+        "id": QueueItem.id,
+        "created_at": QueueItem.created_at,
+        "priority": QueueItem.priority,
+        "status": QueueItem.status,
+        "queue_order": QueueItem.queue_order,
+    }
+    if sort_by in VALID_SORT:
+        col = VALID_SORT[sort_by]
+        query = query.order_by(col.desc() if sort_order == "desc" else col.asc())
+    else:
+        query = query.order_by(QueueItem.queue_order.asc())
+
     query = query.offset(offset).limit(limit)
 
     result = await db.execute(query)

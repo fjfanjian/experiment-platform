@@ -27,6 +27,8 @@ async def list_queue(
     status: str = None,
     tag: str = None,
     queue_name: str = None,
+    sort_by: str = None,
+    sort_order: str = "desc",
     limit: int = 50,
     offset: int = 0,
     db: AsyncSession = Depends(get_db),
@@ -37,6 +39,8 @@ async def list_queue(
             for key, value in {
                 "status": status,
                 "tag": tag,
+                "sort_by": sort_by,
+                "sort_order": sort_order,
                 "limit": limit,
             }.items()
             if value is not None
@@ -49,12 +53,34 @@ async def list_queue(
         )
 
     items, total = await queue_service.list_items(
-        db, status=status, tags=tag, queue_name=queue_name, limit=limit, offset=offset,
+        db, status=status, tags=tag, queue_name=queue_name,
+        sort_by=sort_by, sort_order=sort_order,
+        limit=limit, offset=offset,
     )
     return QueueListResponse(
         items=[QueueItemResponse.model_validate(i) for i in items],
         total=total,
     )
+
+
+@router.get("/counts", response_model=QueueCounts)
+async def queue_counts(
+    queue_name: str = "default",
+    db: AsyncSession = Depends(get_db),
+):
+    if expq_enabled():
+        data = await expq_request("GET", "/api/v1/queue", params={"limit": 1000})
+        normalized = normalize_expq_list(data)
+        statuses = ["pending", "running", "completed", "failed", "cancelled", "interrupted"]
+        counts = {s: 0 for s in statuses}
+        for item in normalized["items"]:
+            s = item.get("status", "")
+            if s in counts:
+                counts[s] += 1
+        return QueueCounts(**counts)
+
+    counts = await queue_service.count_by_status(db, queue_name=queue_name)
+    return QueueCounts(**counts)
 
 
 @router.post("", response_model=dict)
