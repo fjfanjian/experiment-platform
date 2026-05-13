@@ -1,3 +1,5 @@
+import type { QueueItem, QueueCounts } from '@/types'
+
 const BASE_URL = '/api/v1'
 const DEFAULT_TIMEOUT = 30_000
 
@@ -38,8 +40,9 @@ export const dashboardApi = {
 export const queueApi = {
   list: (params?: Record<string, string>) => {
     const qs = params ? '?' + new URLSearchParams(params).toString() : ''
-    return request<{ items: unknown[]; total: number }>(`/queue${qs}`)
+    return request<{ items: QueueItem[]; total: number }>(`/queue${qs}`)
   },
+  counts: () => request<QueueCounts>('/queue/counts'),
   get: (id: number) => request<{ item: unknown }>(`/queue/${id}`),
   add: (data: Record<string, unknown>) =>
     request<{ item: unknown }>('/queue', { method: 'POST', body: JSON.stringify(data) }),

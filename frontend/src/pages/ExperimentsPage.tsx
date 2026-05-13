@@ -16,8 +16,8 @@ export default function ExperimentsPage() {
           runsApi.list({ limit: '100' }),
           queueApi.list({ limit: '100' }),
         ])
-        setRuns((runsData.runs || []) as ExperimentItem[])
-        setQueueItems((queueData.items || []) as ExperimentItem[])
+        setRuns((runsData.runs || []) as unknown as ExperimentItem[])
+        setQueueItems((queueData.items || []) as unknown as ExperimentItem[])
       } catch { /* ignore */ }
     }
     load()

@@ -1,10 +1,25 @@
 import { useState, useEffect, useCallback } from 'react'
-import { Fragment } from 'react'
-import { Play, Square, Trash2, RotateCcw, GripVertical } from 'lucide-react'
 import { queueApi, daemonApi } from '@/api/client'
+import type { QueueItem, QueueCounts } from '@/types'
+import QueueToolbar from '@/components/queue/QueueToolbar'
+import QueueTable from '@/components/queue/QueueTable'
+import QueuePagination from '@/components/queue/QueuePagination'
+import type { StatusFilter } from '@/components/queue/QueueToolbar'
+import type { SortField, SortDirection } from '@/components/queue/QueueTable'
+
+const PAGE_SIZE = 20
 
 export default function QueuePage() {
-  const [items, setItems] = useState<Record<string, unknown>[]>([])
+  const [items, setItems] = useState<QueueItem[]>([])
+  const [counts, setCounts] = useState<QueueCounts | null>(null)
+  const [total, setTotal] = useState(0)
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
+  const [sortField, setSortField] = useState<SortField>('created_at')
+  const [sortDir, setSortDir] = useState<SortDirection>('desc')
+  const [currentPage, setCurrentPage] = useState(1)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
   const [daemonRunning, setDaemonRunning] = useState(false)
   const [showAdd, setShowAdd] = useState(false)
   const [form, setForm] = useState({ command: '', name: '', working_dir: '.', priority: '0', conda_env: '' })
@@ -13,19 +28,44 @@ export default function QueuePage() {
   const [addError, setAddError] = useState('')
 
   const fetchItems = useCallback(async () => {
+    setError(null)
     try {
-      const data = await queueApi.list({ limit: '100' })
-      setItems(data.items as Record<string, unknown>[])
-    } catch {
-      // ignore
+      const params: Record<string, string> = {
+        limit: String(PAGE_SIZE),
+        offset: String((currentPage - 1) * PAGE_SIZE),
+        sort_by: sortField,
+        sort_order: sortDir,
+      }
+      if (statusFilter !== 'all') {
+        params.status = statusFilter
+      }
+      const data = await queueApi.list(params)
+      setItems(data.items as QueueItem[])
+      setTotal(data.total)
+    } catch (err) {
+      setError((err as Error).message || '加载失败')
+    } finally {
+      setLoading(false)
     }
+  }, [currentPage, statusFilter, sortField, sortDir])
+
+  const fetchCounts = useCallback(async () => {
+    try {
+      const c = await queueApi.counts()
+      setCounts(c)
+    } catch { /* non-critical */ }
   }, [])
 
   useEffect(() => {
+    setLoading(true)
     fetchItems()
-    const interval = setInterval(fetchItems, 3000)
+    fetchCounts()
+    const interval = setInterval(() => {
+      fetchItems()
+      fetchCounts()
+    }, 3000)
     return () => clearInterval(interval)
-  }, [fetchItems])
+  }, [fetchItems, fetchCounts])
 
   useEffect(() => {
     async function checkDaemon() {
@@ -53,6 +93,7 @@ export default function QueuePage() {
       setForm({ command: '', name: '', working_dir: '.', priority: '0', conda_env: '' })
       setShowAdd(false)
       fetchItems()
+      fetchCounts()
     } catch (e) {
       setAddError((e as Error).message || '添加失败，请重试')
     }
@@ -61,16 +102,20 @@ export default function QueuePage() {
   const handleCancel = async (id: number) => {
     await queueApi.cancel(id, true)
     fetchItems()
+    fetchCounts()
   }
 
   const handleRetry = async (id: number) => {
     await queueApi.retry(id)
     fetchItems()
+    fetchCounts()
   }
 
   const handleDelete = async (id: number) => {
     await queueApi.delete(id)
+    if (logItem === id) setLogItem(null)
     fetchItems()
+    fetchCounts()
   }
 
   const handleDaemonToggle = async () => {
@@ -96,44 +141,60 @@ export default function QueuePage() {
     }
   }
 
-  const statusColor = (s: string) => {
-    switch (s) {
-      case 'pending': return 'bg-yellow-500/20 text-yellow-400'
-      case 'running': return 'bg-blue-500/20 text-blue-400'
-      case 'completed': return 'bg-green-500/20 text-green-400'
-      case 'failed': return 'bg-red-500/20 text-red-400'
-      case 'cancelled': return 'panel-soft muted-text'
-      default: return 'panel-soft muted-text'
+  const handleFilterChange = (f: StatusFilter) => {
+    setStatusFilter(f)
+    setCurrentPage(1)
+  }
+
+  const handleSort = (field: SortField) => {
+    if (sortField === field) {
+      setSortDir(d => d === 'asc' ? 'desc' : 'asc')
+    } else {
+      setSortField(field)
+      setSortDir('desc')
     }
   }
 
   return (
     <div className="page-shell">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="page-title">实验队列</h1>
-          <p className="muted-text text-sm mt-1">{items.length} 个队列项</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={handleDaemonToggle}
-            className={`btn-secondary text-xs ${
-              daemonRunning ? 'text-red-400' : 'text-green-500'
-            }`}
-          >
-            {daemonRunning ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-            {daemonRunning ? '停止' : '启动'}引擎
-          </button>
-          <button
-            onClick={() => { setShowAdd(true); setAddError('') }}
-            className="btn-primary text-xs"
-          >
-            + 添加实验
-          </button>
-        </div>
-      </div>
+      <QueueToolbar
+        activeFilter={statusFilter}
+        onFilterChange={handleFilterChange}
+        counts={counts}
+        daemonRunning={daemonRunning}
+        onDaemonToggle={handleDaemonToggle}
+        onAddClick={() => { setShowAdd(true); setAddError('') }}
+        totalItems={total}
+      />
 
-      {/* Add Modal */}
+      {error && (
+        <div className="panel p-3 text-sm text-red-400">
+          {error}
+        </div>
+      )}
+
+      <QueueTable
+        items={items}
+        sortField={sortField}
+        sortDir={sortDir}
+        onSort={handleSort}
+        logItem={logItem}
+        logLines={logLines}
+        onToggleLog={handleViewLog}
+        onCancel={handleCancel}
+        onRetry={handleRetry}
+        onDelete={handleDelete}
+        loading={loading}
+      />
+
+      <QueuePagination
+        currentPage={currentPage}
+        totalPages={Math.ceil(total / PAGE_SIZE)}
+        totalItems={total}
+        pageSize={PAGE_SIZE}
+        onPageChange={setCurrentPage}
+      />
+
       {showAdd && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" onClick={() => setShowAdd(false)}>
           <div className="panel p-6 w-full max-w-md" onClick={(e) => e.stopPropagation()}>
@@ -165,85 +226,6 @@ export default function QueuePage() {
           </div>
         </div>
       )}
-
-      {/* Queue Table */}
-      <div className="panel table-wrap">
-        <table className="w-full">
-          <thead>
-            <tr className="text-left" style={{ borderBottom: '1px solid var(--border)' }}>
-              <th className="px-4 py-2 text-xs font-medium table-head w-8"></th>
-              <th className="px-4 py-2 text-xs font-medium table-head">编号</th>
-              <th className="px-4 py-2 text-xs font-medium table-head">名称/命令</th>
-              <th className="px-4 py-2 text-xs font-medium table-head">状态</th>
-              <th className="px-4 py-2 text-xs font-medium table-head">优先级</th>
-              <th className="px-4 py-2 text-xs font-medium table-head">创建时间</th>
-              <th className="px-4 py-2 text-xs font-medium table-head">操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((item) => (
-              <Fragment key={item.id as number}>
-                <tr className="table-row" style={{ borderBottom: '1px solid var(--border)' }}>
-                  <td className="px-4 py-2"><GripVertical className="w-3 h-3 muted-text cursor-grab" /></td>
-                  <td className="px-4 py-2 text-xs muted-text font-mono">{item.id as number}</td>
-                  <td className="px-4 py-2">
-                    <div className="text-sm truncate max-w-xs">{(item.command as string)?.slice(0, 80)}</div>
-                  </td>
-                  <td className="px-4 py-2">
-                    <span className={`px-2 py-0.5 rounded text-xs font-medium ${statusColor(item.status as string)}`}>
-                      {item.status as string}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2 text-xs muted-text">{item.priority as number}</td>
-                  <td className="px-4 py-2 text-xs muted-text">
-                    {item.created_at ? new Date(item.created_at as string).toLocaleString() : '-'}
-                  </td>
-                  <td className="px-4 py-2">
-                    <div className="flex items-center gap-1">
-                      {(item.status as string) === 'running' && (
-                        <button onClick={() => handleCancel(item.id as number)} title="取消"
-                          className="p-1 rounded muted-text hover:text-red-400 panel-soft">
-                          <Square className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                      {['failed', 'cancelled', 'completed'].includes(item.status as string) && (
-                        <button onClick={() => handleRetry(item.id as number)} title="重试"
-                          className="p-1 rounded muted-text hover:text-blue-400 panel-soft">
-                          <RotateCcw className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                      <button onClick={() => handleViewLog(item.id as number)} title="日志"
-                        className="p-1 rounded muted-text hover:text-[var(--text)] panel-soft text-xs">
-                        日志
-                      </button>
-                      <button onClick={() => handleDelete(item.id as number)} title="删除"
-                        className="p-1 rounded muted-text hover:text-red-400 panel-soft">
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-                {logItem === item.id && (
-                  <tr>
-                    <td colSpan={7} className="px-4 py-2">
-                      <pre className="text-xs muted-text max-h-32 overflow-y-auto font-mono panel-soft p-2 rounded">
-                        {logLines.join('\n') || '暂无输出'}
-                      </pre>
-                    </td>
-                  </tr>
-                )}
-              </Fragment>
-            ))}
-            {items.length === 0 && (
-              <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-sm muted-text">
-                  队列暂空，添加一个实验开始吧
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
     </div>
   )
 }
