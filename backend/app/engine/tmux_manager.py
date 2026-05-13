@@ -70,7 +70,10 @@ def build_wrapper_script(
 cd {shlex.quote(working_dir)} || exit 1
 sleep 0.3
 {run_cmd}
-echo $? > {shlex.quote(str(exit_code_file))}
+_EXIT=$?
+echo $_EXIT > {shlex.quote(str(exit_code_file))}
+rm -- "$0"
+exit $_EXIT
 """
     return script
 
@@ -95,7 +98,8 @@ def launch_experiment(
     bash_cmd = f"bash {shlex.quote(str(script_path))}"
     create_session(session_name, bash_cmd, working_dir)
 
-    script_path.unlink(missing_ok=True)
+    # Wrapper script self-deletes via `rm -- "$0"` after execution
+
     pipe_pane(session_name, log_file)
 
 
