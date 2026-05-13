@@ -12,3 +12,15 @@
 - SQLAlchemy 异步 ORM 模型（10 张表）
 - 子系统注册机制与可插拔适配器架构
 - tmux 会话管理与队列引擎守护进程
+- 分层容器化部署架构（expq 宿主机 + Docker Compose 管理其余服务）
+- 一键启动/停止/重建脚本（start-all / stop-all / rebuild）
+- nginx 反向代理（API + WebSocket）
+- 队列排序参数（sort_by / sort_order）与 /counts 状态统计接口
+- GITHUB_TOKEN 配置持前化（.env 写入 + 前后端联动）
+- 队列页面重构：分页、排序、状态筛选、类型化 API
+- 项目 README（部署架构 / 快速启动 / 日常操作）
+
+### Fixed
+
+- tmux 包装脚本退出码丢失（改用变量捕获后显式 exit）
+- 包装脚本残留（改为执行后自删除）
