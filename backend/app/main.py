@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -25,6 +26,11 @@ async def lifespan(app: FastAPI):
     data_path.mkdir(parents=True, exist_ok=True)
     settings.logs_path.mkdir(parents=True, exist_ok=True)
     settings.artifacts_path.mkdir(parents=True, exist_ok=True)
+
+    # Sync github_token to GITHUB_TOKEN env var for AutoResearchClaw
+    if settings.github_token:
+        os.environ["GITHUB_TOKEN"] = settings.github_token
+        logger.info("GITHUB_TOKEN synced from config (%d chars)", len(settings.github_token))
 
     # Register external services from config
     from app.services.external_services import setup_services

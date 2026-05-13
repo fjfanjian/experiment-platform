@@ -42,6 +42,10 @@ class Settings(BaseSettings):
     expq_url: str = "http://localhost:18082"  # experiment-queue web server
     arc_url: str = "http://localhost:18080"   # AutoResearchClaw web server
 
+    # GitHub personal access token for AutoResearchClaw code search
+    # This is stored as EXP_GITHUB_TOKEN in .env but also synced to GITHUB_TOKEN env var
+    github_token: str = ""
+
     # AutoResearchClaw config path
     researchclaw_config_path: str = "/home/fj/AutoResearchClaw/config.yaml"
 

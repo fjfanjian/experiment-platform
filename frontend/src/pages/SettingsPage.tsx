@@ -33,6 +33,64 @@ function PasswordField({
   )
 }
 
+/* ── GitHub Token 组件 ─────────────────────────────────────── */
+
+function GitHubTokenField({
+  currentToken, onSave,
+}: {
+  currentToken: string
+  onSave: (token: string) => Promise<void>
+}) {
+  const [value, setValue] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState('')
+  const isSet = currentToken === '***'
+
+  const handleSave = async () => {
+    if (!value) return
+    setSaving(true)
+    setMsg('')
+    try {
+      await onSave(value)
+      setMsg('已保存！')
+      setValue('')
+      setTimeout(() => setMsg(''), 3000)
+    } catch {
+      setMsg('保存失败')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="flex items-center gap-3 w-full">
+      <input
+        type="password"
+        className="input-base flex-1"
+        placeholder={isSet ? '已设置，输入新值覆盖...' : '输入 GitHub Personal Access Token'}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+      />
+      <button
+        type="button"
+        onClick={handleSave}
+        disabled={!value || saving}
+        className={`px-4 py-1.5 text-xs rounded font-medium whitespace-nowrap ${
+          value && !saving
+            ? 'bg-indigo-600 text-white hover:bg-indigo-500'
+            : 'bg-gray-700 text-gray-400 cursor-not-allowed'
+        }`}
+      >
+        {saving ? '保存中...' : (isSet ? '更新' : '保存')}
+      </button>
+      {isSet && !value && (
+        <span className="text-xs text-green-500 font-semibold">已配置</span>
+      )}
+      {msg && <span className="text-xs text-green-500 font-semibold">{msg}</span>}
+    </div>
+  )
+}
+
 /* ── Inline field renderer ────────────────────────────────────── */
 
 function FieldInput({
@@ -130,6 +188,7 @@ export default function SettingsPage() {
   const [useRichMode, setUseRichMode] = useState(false)
   const [loading, setLoading] = useState(true)
   const [savedMsg, setSavedMsg] = useState(false)
+  const [githubTokenDisplay, setGithubTokenDisplay] = useState('')
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -149,12 +208,14 @@ export default function SettingsPage() {
         const data = await configApi.get()
         setSimpleConfig(data)
         setUseRichMode(false)
+        setGithubTokenDisplay((data.github_token as string) || '')
       }
     } catch {
       try {
         const data = await configApi.get()
         setSimpleConfig(data)
         setUseRichMode(false)
+        setGithubTokenDisplay((data.github_token as string) || '')
       } catch { /* ignore */ }
     } finally {
       setLoading(false)
@@ -203,6 +264,11 @@ export default function SettingsPage() {
       setSavedMsg(true)
       setTimeout(() => setSavedMsg(false), 2000)
     } catch { /* ignore */ }
+  }
+
+  const handleTokenSave = async (token: string) => {
+    await configApi.save({ github_token: token })
+    setGithubTokenDisplay('***')
   }
 
   /* ── Render: loading ─────────────────────────────────────── */
@@ -340,6 +406,20 @@ export default function SettingsPage() {
           <p className="muted-text text-sm mt-1">平台配置</p>
         </div>
         {savedMsg && <span className="text-xs text-green-500 font-semibold">已保存！</span>}
+      </div>
+
+      {/* GitHub Token 专用配置项 */}
+      <div className="panel p-4 mt-4">
+        <h2 className="text-sm font-semibold mb-2">GitHub Token</h2>
+        <p className="text-xs muted-text mb-3">
+          用于 AutoResearchClaw 代码搜索阶段，提升 GitHub API 调用额度（30 req/min → 5000 req/hr）
+        </p>
+        <div className="flex items-center gap-3">
+          <GitHubTokenField
+            currentToken={githubTokenDisplay}
+            onSave={handleTokenSave}
+          />
+        </div>
       </div>
 
       <div className="panel p-4 space-y-4">

@@ -1,6 +1,8 @@
 """Platform configuration API routes."""
 
 import json
+import os
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter
@@ -10,6 +12,8 @@ import httpx
 from app.config import settings
 
 router = APIRouter(prefix="/config", tags=["config"])
+
+# ── helpers ──────────────────────────────────────────────────────
 
 
 def _platform_config_dict() -> dict[str, Any]:
@@ -33,7 +37,28 @@ def _platform_config_dict() -> dict[str, Any]:
         "max_log_lines_web": settings.max_log_lines_web,
         "expq_url": settings.expq_url,
         "arc_url": settings.arc_url,
+        "github_token": "***" if settings.github_token else "",
     }
+
+
+def _persist_to_dotenv(key: str, value: str) -> None:
+    """Persist a key=value pair to the backend .env file."""
+    env_path = Path(__file__).parent.parent.parent / ".env"
+    if not env_path.exists():
+        env_path.write_text(f"{key}={value}\n")
+        return
+
+    lines = env_path.read_text(encoding="utf-8").splitlines(keepends=True)
+    key_prefix = f"{key}="
+    found = False
+    for i, line in enumerate(lines):
+        if line.startswith(key_prefix):
+            lines[i] = f"{key}={value}\n"
+            found = True
+            break
+    if not found:
+        lines.append(f"{key}={value}\n")
+    env_path.write_text("".join(lines), encoding="utf-8")
 
 
 @router.get("")
@@ -48,6 +73,7 @@ async def get_config() -> dict[str, Any]:
         "logs_dir": str(settings.logs_path),
         "artifacts_dir": str(settings.artifacts_path),
         "version": settings.app_version,
+        "github_token": "***" if settings.github_token else "",
     }
 
 
@@ -78,6 +104,8 @@ async def get_config_fields() -> dict[str, Any]:
             {"key": "artifacts_dir", "type": "string", "group": "storage"},
             {"key": "expq_url", "type": "string", "group": "services"},
             {"key": "arc_url", "type": "string", "group": "services"},
+            {"key": "github_token", "type": "password", "group": "services",
+             "label": "GITHUB_TOKEN", "placeholder": "用于 AutoResearchClaw 代码搜索"},
         ],
     }
 
@@ -132,6 +160,12 @@ async def save_config(data: dict[str, Any]) -> dict[str, Any]:
         if hasattr(settings, key):
             setattr(settings, key, value)
             updated[key] = value
+
+    # Persist github_token to .env and sync to os.environ
+    if "github_token" in data and data["github_token"]:
+        _persist_to_dotenv("EXP_GITHUB_TOKEN", data["github_token"])
+        _persist_to_dotenv("GITHUB_TOKEN", data["github_token"])
+        os.environ["GITHUB_TOKEN"] = data["github_token"]
 
     config_path_str = getattr(settings, "config_path", None)
     if config_path_str:
