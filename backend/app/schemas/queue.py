@@ -29,6 +29,7 @@ class QueueItemUpdate(BaseModel):
 class QueueItemResponse(BaseModel):
     id: int
     queue_name: str
+    name: Optional[str] = None
     command: str
     working_dir: Optional[str]
     status: str

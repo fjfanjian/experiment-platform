@@ -69,6 +69,7 @@ def normalize_expq_item(item: dict[str, Any] | None) -> dict[str, Any] | None:
     return {
         "id": item["id"],
         "queue_name": item.get("queue_name") or "default",
+        "name": item.get("name"),
         "command": item.get("command", ""),
         "working_dir": item.get("working_dir"),
         "status": item.get("status", "unknown"),

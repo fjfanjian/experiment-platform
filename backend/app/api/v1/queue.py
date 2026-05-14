@@ -34,22 +34,38 @@ async def list_queue(
     db: AsyncSession = Depends(get_db),
 ):
     if expq_enabled():
+        # Fetch a large batch from upstream and sort/paginate locally
+        # because the standalone expq service does not support sort params.
         params = {
             key: value
             for key, value in {
                 "status": status,
                 "tag": tag,
-                "sort_by": sort_by,
-                "sort_order": sort_order,
-                "limit": limit,
+                "limit": 10000,
             }.items()
             if value is not None
         }
         data = await expq_request("GET", "/api/v1/queue", params=params)
         normalized = normalize_expq_list(data)
+        items = normalized["items"]
+
+        VALID_SORT = {
+            "id": lambda x: x.get("id", 0),
+            "created_at": lambda x: x.get("created_at") or "",
+            "priority": lambda x: x.get("priority", 0),
+            "status": lambda x: x.get("status", ""),
+            "queue_order": lambda x: float(x.get("queue_order", 0)),
+        }
+        if sort_by in VALID_SORT:
+            reverse = sort_order == "desc"
+            items = sorted(items, key=VALID_SORT[sort_by], reverse=reverse)
+
+        total = len(items)
+        items = items[offset : offset + limit]
+
         return QueueListResponse(
-            items=[QueueItemResponse.model_validate(i) for i in normalized["items"]],
-            total=normalized["total"],
+            items=[QueueItemResponse.model_validate(i) for i in items],
+            total=total,
         )
 
     items, total = await queue_service.list_items(
@@ -195,7 +211,7 @@ async def retry_queue_item(
     new_item = await queue_service.add_item(
         db,
         command=item.command,
-        name=f"{item.command[:50]} (retry)",
+        name=f"{(item.name or item.command)[:50]} (retry)",
         working_dir=item.working_dir or ".",
         priority=item.priority,
         tags=item.tags,

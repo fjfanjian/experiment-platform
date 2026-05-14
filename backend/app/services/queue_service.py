@@ -32,6 +32,7 @@ async def add_item(
 
     item = QueueItem(
         command=command,
+        name=name or None,
         queue_name=queue_name,
         working_dir=working_dir,
         priority=priority,

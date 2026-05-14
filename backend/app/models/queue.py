@@ -16,6 +16,7 @@ class QueueItem(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     queue_name: Mapped[str] = mapped_column(String(100), default="default", index=True)
+    name: Mapped[Optional[str]] = mapped_column(String(512))
     command: Mapped[str] = mapped_column(Text, nullable=False)
     working_dir: Mapped[Optional[str]] = mapped_column(String(1024))
     status: Mapped[str] = mapped_column(

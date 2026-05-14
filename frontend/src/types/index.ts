@@ -2,6 +2,7 @@
 export interface QueueItem {
   id: number
   queue_name: string
+  name: string | null
   command: string
   working_dir: string | null
   status: 'pending' | 'running' | 'completed' | 'failed' | 'cancelled' | 'interrupted'
