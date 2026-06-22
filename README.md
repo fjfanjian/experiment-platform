@@ -154,6 +154,30 @@ cd backend && pip install -e ".[dev]" && uvicorn app.main:app --reload --port 18
 cd frontend && npm install && npm run dev
 ```
 
+## 研究管线产物
+
+AutoResearchClaw 生成的研究工件（论文卡片、假设、综合报告等）存储在 Docker 卷中：
+
+```bash
+# 列出所有研究运行
+docker exec exp-platform-backend ls /root/.experiment-platform/artifacts/
+
+# 查看特定运行的各阶段输出
+docker exec exp-platform-backend ls /root/.experiment-platform/artifacts/<run_id>/
+# 输出示例: stage-01(目标) stage-02(问题树) stage-03(搜索策略) stage-04(文献检索)
+#           stage-05(筛选) stage-06(知识卡片) stage-07(综合) stage-08(假设) ...
+
+# 读取关键文件
+docker exec exp-platform-backend cat /root/.experiment-platform/artifacts/<run_id>/pipeline.log
+docker exec exp-platform-backend cat /root/.experiment-platform/artifacts/<run_id>/stage-07/synthesis.md
+docker exec exp-platform-backend cat /root/.experiment-platform/artifacts/<run_id>/stage-08/hypotheses.md
+
+# 复制全部文件到宿主机
+docker cp exp-platform-backend:/root/.experiment-platform/artifacts/<run_id> /tmp/<run_id>
+```
+
+产物路径：容器内 `/root/.experiment-platform/artifacts/<run_id>/`，对应 Docker 卷 `docker_exp_data`。
+
 ## 项目结构
 
 ```

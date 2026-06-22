@@ -90,3 +90,39 @@ pip install -e . && exp --help
 
 # 运行测试
 cd backend && python -m pytest
+```
+
+## 查看研究管线产物
+
+AutoResearchClaw 的研究运行产物存储在 Docker 卷中，需要通过容器访问：
+
+```bash
+# 列出所有运行
+docker exec exp-platform-backend ls /root/.experiment-platform/artifacts/
+
+# 查看特定运行的阶段产出
+docker exec exp-platform-backend ls /root/.experiment-platform/artifacts/<run_id>/
+
+# 读取关键工件
+docker exec exp-platform-backend cat /root/.experiment-platform/artifacts/<run_id>/stage-01/goal.md       # 研究目标
+docker exec exp-platform-backend cat /root/.experiment-platform/artifacts/<run_id>/stage-03/queries.json    # 搜索查询
+docker exec exp-platform-backend cat /root/.experiment-platform/artifacts/<run_id>/stage-04/search_meta.json  # 检索元数据
+docker exec exp-platform-backend cat /root/.experiment-platform/artifacts/<run_id>/stage-07/synthesis.md     # 综合
+docker exec exp-platform-backend cat /root/.experiment-platform/artifacts/<run_id>/stage-08/hypotheses.md    # 假设
+docker exec exp-platform-backend cat /root/.experiment-platform/artifacts/<run_id>/pipeline.log             # 完整日志
+
+# 查看候选论文（阶段 4 产出）
+docker exec exp-platform-backend head -5 /root/.experiment-platform/artifacts/<run_id>/stage-04/candidates.jsonl
+
+# 复制产物到宿主机
+docker cp exp-platform-backend:/root/.experiment-platform/artifacts/<run_id> /tmp/<run_id>
+
+# 直接写入宿主机文件（绕过 docker cp）
+docker exec exp-platform-backend cat /root/.experiment-platform/artifacts/<run_id>/pipeline.log > /tmp/pipeline.log
+```
+
+**产物路径说明**：
+- 容器内: `/root/.experiment-platform/artifacts/<run_id>/`
+- Docker 卷: `docker_exp_data`（通过 `docker/docker-compose.yml` 挂载到 backend 容器）
+- 数据库记录: `research_runs` 表中 `artifacts_path` 字段指向此路径
+- `pipelines_stages` 表中目前无阶段记录（阶段结果仅落盘到文件系统）

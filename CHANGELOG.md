@@ -19,6 +19,15 @@
 - GITHUB_TOKEN 配置持前化（.env 写入 + 前后端联动）
 - 队列页面重构：分页、排序、状态筛选、类型化 API
 - 项目 README（部署架构 / 快速启动 / 日常操作）
+- 管线页面重构：状态筛选、排序、统计卡片、运行中 Hero、阶段时间线与详情弹窗
+- 运行列表接口支持状态筛选与排序，并返回 total_stages 字段
+- Docker 后端镜像安装 Playwright Chromium
+- README / CLAUDE.md 补充研究管线产物查看与复制说明
+
+### Changed
+
+- Docker Compose 调整 AutoResearchClaw 挂载路径与相关环境变量（EXP_ARC_URL、EXP_RESEARCHCLAW_CONFIG_PATH）
+- .gitignore 排除 artifacts/、本地 SQLite 数据库与测试报告等生成文件
 
 ### Fixed
 
