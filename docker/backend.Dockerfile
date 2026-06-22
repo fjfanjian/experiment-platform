@@ -16,6 +16,9 @@ WORKDIR /app
 COPY AutoResearchClaw/ /src/AutoResearchClaw/
 RUN pip install /src/AutoResearchClaw/[web,pdf]
 
+# Install Playwright browsers for web crawling / PDF extraction
+RUN playwright install chromium && playwright install-deps chromium
+
 # Phase 2: Install platform backend deps
 COPY experiment-platform/backend/requirements.txt ./
 RUN pip install -r requirements.txt
