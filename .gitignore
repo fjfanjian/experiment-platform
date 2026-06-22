@@ -36,3 +36,13 @@ Thumbs.db
 
 # Docker volumes
 docker/mysql/data/
+
+# Runtime artifacts & generated files
+artifacts/
+backend/app/data.db
+*.sqlite
+*.sqlite3
+expq_test_result.txt
+research_report_*.html
+stage*_prompt_fix_test_report.html
+*_test_report.html
