@@ -118,19 +118,36 @@ async def complete_run(
 
 
 async def list_runs(
-    db: AsyncSession, limit: int = 50, offset: int = 0
+    db: AsyncSession,
+    limit: int = 50,
+    offset: int = 0,
+    status: str | None = None,
+    sort_by: str = "created_at",
+    sort_order: str = "desc",
 ) -> tuple[list[ResearchRun], int]:
-    """List historical runs."""
+    """List historical runs with optional status filter and sorting."""
     from sqlalchemy import func
 
-    count_result = await db.execute(select(func.count(ResearchRun.id)))
+    # Build base query
+    base_query = select(ResearchRun)
+    if status:
+        base_query = base_query.where(ResearchRun.status == status)
+
+    # Count total
+    count_result = await db.execute(
+        select(func.count(ResearchRun.id)).select_from(base_query.subquery())
+    )
     total = count_result.scalar() or 0
 
+    # Apply sorting
+    order_col = getattr(ResearchRun, sort_by, ResearchRun.created_at)
+    if sort_order.lower() == "desc":
+        order_col = order_col.desc()
+    else:
+        order_col = order_col.asc()
+
     result = await db.execute(
-        select(ResearchRun)
-        .order_by(ResearchRun.created_at.desc())
-        .offset(offset)
-        .limit(limit)
+        base_query.order_by(order_col).offset(offset).limit(limit)
     )
     runs = list(result.scalars().all())
     return runs, total

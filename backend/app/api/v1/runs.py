@@ -57,14 +57,19 @@ def _build_tree(root: Path, rel_prefix: str = "") -> dict[str, Any]:
 async def list_runs(
     limit: int = 50,
     offset: int = 0,
+    status: str | None = None,
+    sort_by: str = "created_at",
+    sort_order: str = "desc",
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    runs, total = await pipeline_service.list_runs(db, limit=limit, offset=offset)
+    runs, total = await pipeline_service.list_runs(
+        db, limit=limit, offset=offset, status=status, sort_by=sort_by, sort_order=sort_order
+    )
     return {
         "runs": [
             {
                 "run_id": r.run_id, "topic": r.topic, "status": r.status,
-                "current_stage": r.current_stage,
+                "current_stage": r.current_stage, "total_stages": r.total_stages,
                 "created_at": r.created_at.isoformat() if r.created_at else None,
                 "started_at": r.started_at.isoformat() if r.started_at else None,
                 "completed_at": r.completed_at.isoformat() if r.completed_at else None,

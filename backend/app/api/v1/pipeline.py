@@ -147,6 +147,8 @@ async def start_pipeline(
         stage_name="Starting",
     )
 
+    from app.database import async_session_factory
+
     async def _run_in_background() -> None:
         global _active_run, _monitor_task
         try:
@@ -206,7 +208,6 @@ async def start_pipeline(
             if _monitor_task and not _monitor_task.done():
                 _monitor_task.cancel()
 
-    from app.database import async_session_factory
     _run_task = asyncio.create_task(_run_in_background())
     _monitor_task = asyncio.create_task(_monitor_pipeline_progress(artifacts_path))
 
@@ -271,14 +272,14 @@ async def resume_pipeline(
         "total_stages": 23,
     }
 
+    from app.database import async_session_factory
+
     await pipeline_service.broadcast_stage_event(
         pipeline_service.EventType.PIPELINE_STARTED,
         run_id=run_id,
         stage_number=int(next_stage),
         stage_name=next_stage.name,
     )
-
-    from app.database import async_session_factory
 
     async def _run_in_background() -> None:
         global _active_run, _monitor_task
